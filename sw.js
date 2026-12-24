@@ -1,8 +1,10 @@
-// Opens from the saved copy, then refreshes that copy in the background for next time.
-const C='gym-log-1',F=['./','manifest.webmanifest','icon-180.png','icon-192.png'];
+// Page: newest copy when online, saved copy when offline or slow. Other files: saved copy first.
+// Workout logs are not stored here. They live in the browser's localStorage, which updates never touch.
+const C='gym-log-2',F=["./", "manifest.webmanifest", "icon-180.png", "icon-192.png", "figure.min.js?v=2", "thumbs/d1-1c.webp?v=2", "thumbs/d1-1cs.webp?v=2", "thumbs/d1-2c.webp?v=2", "thumbs/d1-2cs.webp?v=2", "thumbs/d1-3A.webp?v=2", "thumbs/d1-3Bc.webp?v=2", "thumbs/d1-3Bcs.webp?v=2", "thumbs/d1-3Bct.webp?v=2", "thumbs/d1-4A.webp?v=2", "thumbs/d1-4As.webp?v=2", "thumbs/d1-4B.webp?v=2", "thumbs/d1-5.webp?v=2", "thumbs/d2-1.webp?v=2", "thumbs/d2-1s.webp?v=2", "thumbs/d2-2.webp?v=2", "thumbs/d2-3A.webp?v=2", "thumbs/d2-3As.webp?v=2", "thumbs/d2-3B.webp?v=2", "thumbs/d2-4A.webp?v=2", "thumbs/d2-4B.webp?v=2", "thumbs/d2-5.webp?v=2", "thumbs/d3-1.webp?v=2", "thumbs/d3-2.webp?v=2", "thumbs/d3-3A.webp?v=2", "thumbs/d3-3As.webp?v=2", "thumbs/d3-3At.webp?v=2", "thumbs/d3-3B.webp?v=2", "thumbs/d3-3Bs.webp?v=2", "thumbs/d3-4A.webp?v=2", "thumbs/d3-4As.webp?v=2", "thumbs/d3-4B.webp?v=2", "thumbs/d3-4Bs.webp?v=2", "thumbs/d3-5.webp?v=2", "thumbs/d4-1.webp?v=2", "thumbs/d4-2.webp?v=2", "thumbs/d4-2s.webp?v=2", "thumbs/d4-3A.webp?v=2", "thumbs/d4-3As.webp?v=2", "thumbs/d4-3B.webp?v=2", "thumbs/d4-4A.webp?v=2", "thumbs/d4-4As.webp?v=2", "thumbs/d4-4B.webp?v=2", "thumbs/d4-5.webp?v=2"];
 const get=async(c,u)=>{const r=await fetch(u,{cache:'no-cache',credentials:'same-origin'});if(r.ok&&!r.redirected)await c.put(u,r.clone());return r};
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>Promise.allSettled(F.map(u=>get(c,u)))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.includes('/cdn-cgi/'))return;
-  const key=e.request.mode==='navigate'?'./':e.request.url;
-  e.respondWith(caches.open(C).then(async c=>{const hit=await c.match(key);if(hit){e.waitUntil(get(c,key).catch(()=>{}));return hit}return fetch(e.request)}))});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('gym-log-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
+  e.respondWith(caches.open(C).then(async c=>{
+    if(e.request.mode==='navigate'){const hit=await c.match('./'),net=get(c,'./');if(!hit)return net;net.catch(()=>{});return Promise.race([net.then(r=>r.ok?r:hit).catch(()=>hit),new Promise(r=>setTimeout(()=>r(hit),2500))])}
+    return await c.match(e.request)||get(c,e.request.url)}))});
